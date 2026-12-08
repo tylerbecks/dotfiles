@@ -1,0 +1,88 @@
+---
+name: pr
+description: >-
+  Open a GitHub pull request or submit a Phabricator diff for the current change, after the
+  clean-code review team has reviewed it and its findings are fixed. Use whenever the user wants a
+  PR or diff opened, updated, or submitted, in any wording ("open a PR", "put this up", "send it
+  for review", "submit a diff"), not only when they type /pr.
+argument-hint: '[draft] [extra instructions]'
+---
+
+# Open a PR or diff
+
+The user asking for a PR or diff authorizes committing, pushing, and opening it. Every PR or diff
+goes through the clean-code review first; do not skip it because the change looks small.
+
+Argument: **$ARGUMENTS**
+
+## Repository rules come first
+
+If the repository has its own pr skill (`.claude/skills/pr/` or `.agents/skills/pr/`), follow that
+one instead and stop reading this file.
+
+Otherwise read the repository's agent and contribution docs (`AGENTS.md`, `CLAUDE.md`,
+`CONTRIBUTING.md`, and anything they point to for source control, commits, or review). They decide
+the commit message format, the PR or diff title and body, and how a diff is submitted.
+
+## 1. Pick the destination
+
+- **Phabricator diff**: the repository's docs or source-control instructions say changes go up as
+  diffs (typically a Sapling repo). Use the commands they give for committing and submitting; if a
+  source-control skill is available, load it before the first `sl` command.
+- **GitHub PR**: otherwise, when the repository has a GitHub remote.
+
+If neither fits, ask the user where the change should go.
+
+The checkout's tool (git, or Sapling when `sl root` succeeds) decides the commands in the steps
+below, separately from the destination. A Sapling checkout of a GitHub repo commits with Sapling and
+opens the PR with the repository's documented submit command (often `sl pr submit`).
+
+## 2. Commit the change
+
+Commit everything that belongs to the change, including new files, and nothing that doesn't. Leave
+unrelated edits in the working tree and say so.
+
+- Git: if on the default branch, create a branch first.
+- Sapling: one commit per diff. `sl commit` and `sl amend` skip untracked files, so `sl add` the new
+  ones first (`sl status --unknown` lists them). Amend the current commit when the user is updating
+  an existing diff; otherwise commit on top of the stack.
+
+## 3. Run the review team
+
+Invoke the `clean-code` skill with the committed change as its scope: `BASE...HEAD` for git (e.g.
+`origin/main...HEAD`), or `.` for Sapling. Don't call it with no argument: that reviews the working
+tree, so the review would cover the unrelated edits step 2 left out, and fixing them would pull
+them into the PR.
+
+Then act on the findings:
+
+- Fix every confirmed Critical and Warning finding.
+- Apply Suggestions that are clearly right and cheap; skip ones that are matters of taste.
+- Stop and ask when a finding needs a product or design decision the user hasn't made.
+- Run the tests the fixes affect, then fold the fixes into the change (amend for Sapling, commit
+  or amend per the repository's convention for git).
+
+Review once. Re-run the review only if the fixes changed the design rather than details: a second
+pass over detail fixes mostly re-raises taste-level Suggestions and costs another full review.
+
+## 4. Open it
+
+Write the title and body from the final change, not the conversation: what changed and why, and a
+test plan listing what was actually run. Use the repository's PR template
+(`.github/pull_request_template.md` or similar) when it has one, and end the body with any
+attribution lines the session requires.
+
+- GitHub: push the branch, then `gh pr create`. Open it as a draft only if the user asked for one
+  (`draft` in the argument, or in their words). If `gh pr view --json url,body` finds a PR for the
+  branch, push and update it with `gh pr edit --body-file` instead of opening another, keeping any
+  edits a person made to its body.
+- Phabricator: submit with the repository's documented command, publishing for review unless the
+  user asked for a draft. Updating an existing diff resubmits the amended commit.
+
+If the push or submit fails on permissions or the sandbox, give the user the exact command to run
+with `!` rather than retrying.
+
+## 5. Report
+
+The PR or diff URL, the review findings that were fixed, and any that were skipped with a one-line
+reason each.
