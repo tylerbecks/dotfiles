@@ -116,6 +116,48 @@ allow_file '/repo/src/env.ts'
 
 check allow Read file_path '/repo/.env'
 
+# The PR gate: a temporary HOME and repo, so the real ~/.claude and
+# ~/.cache aren't touched.
+gate_home=$(mktemp -d)
+gate_repo="${gate_home}/repo"
+git init -q "$gate_repo"
+git -C "$gate_repo" -c user.name=t -c user.email=t@t commit -q --allow-empty -m init
+
+pr_check() {
+    local expected="$1" command="$2" label="$3" output actual
+    output=$(jq -n --arg command "$command" --arg cwd "$gate_repo" \
+        '{tool_name: "Bash", tool_input: {command: $command}, cwd: $cwd}' | HOME="$gate_home" bash "$GUARD" 2> /dev/null)
+    if [[ "$(jq -r '.hookSpecificOutput.permissionDecision // empty' <<< "$output" 2> /dev/null)" == "deny" ]]; then
+        actual=deny
+    else
+        actual=allow
+    fi
+    if [[ "$actual" != "$expected" ]]; then
+        echo "FAIL: expected $expected, got $actual: PR gate, $label: $command"
+        failures=$((failures + 1))
+    fi
+}
+
+# Each step changes the gate's state for the steps after it.
+pr_check allow 'gh pr create --fill' 'off until the pr skill is linked'
+mkdir -p "${gate_home}/.claude/skills/pr"
+pr_check deny 'gh pr create --fill' 'unmarked commit'
+pr_check deny 'git push origin HEAD && gh pr ready 12' 'later in a chain'
+pr_check allow 'git commit -m "deny gh pr create until reviewed"' 'mentioned in a message'
+pr_check allow 'echo next, gh pr create' 'an argument, not a command'
+pr_check allow 'gh pr create --help' 'help'
+pr_check allow 'diffs submit' 'not configured'
+mkdir -p "${gate_home}/.config/claude"
+printf 'foo(bar\n\n# a comment\ndiffs[[:space:]]+submit' > "${gate_home}/.config/claude/pr-commands"
+pr_check deny 'diffs submit' 'configured, last line without a newline'
+pr_check deny 'gh pr create --fill' 'built-in still gated next to an invalid pattern'
+pr_check allow 'git status && gh pr view 12' 'blank line adds no pattern'
+(cd "$gate_repo" && HOME="$gate_home" bash "$(dirname "$GUARD")/mark-reviewed.sh" > /dev/null)
+pr_check allow 'gh pr create --fill' 'marked commit'
+git -C "$gate_repo" -c user.name=t -c user.email=t@t commit -q --allow-empty -m next
+pr_check deny 'gh pr create --fill' 'new commit after the mark'
+rm -r "$gate_home"
+
 if [[ $failures -gt 0 ]]; then
     echo "$failures failed"
     exit 1

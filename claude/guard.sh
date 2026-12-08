@@ -6,9 +6,21 @@
 # (--no-verify, git commit -n), and edits to .env files or anything inside
 # .git/. `git push --force-with-lease` stays allowed.
 #
+# Once the pr skill is linked into ~/.claude/skills, it also denies opening a
+# PR (gh pr create, gh pr ready) or submitting a diff until /clean-code has
+# passed on the current commit, which the pr skill records with
+# claude/mark-reviewed.sh. Diff submit commands differ by machine, so they come
+# from ~/.config/claude/pr-commands: one extended regex per line for the
+# command and its subcommand (no ^ or $), with blank and # lines skipped. The
+# gate is a reminder, not a lock: it checks the session's directory and its
+# commit when the command starts, and doesn't look inside bash -c "...".
+#
 # Test: bash claude/guard.test.sh
 
 set -uo pipefail
+
+# shellcheck source=lib/reviewed.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib/reviewed.sh"
 
 # Fail open without jq; the settings merge needs jq too, so this only happens
 # if jq was removed after setup.
@@ -21,7 +33,10 @@ main() {
     tool=$(jq -r '.tool_name // empty' <<< "$input")
     case "$tool" in
         Bash)
-            reason=$(command_reason "$(jq -r '.tool_input.command // empty' <<< "$input")") || exit 0
+            local bash_command
+            bash_command=$(jq -r '.tool_input.command // empty' <<< "$input")
+            deny_unreviewed_pr "$bash_command" "$(jq -r '.cwd // empty' <<< "$input")"
+            reason=$(command_reason "$bash_command") || exit 0
             case "$reason" in
                 "git --no-verify" | "git commit -n")
                     deny "Blocked: the command matches '$reason', which skips the repo's git hooks. Fix what the hook reports and run the command without it, or ask the user for help."
@@ -133,6 +148,48 @@ file_reason() {
         .git/* | */.git/*) echo ".git/" ;;
         *) return 1 ;;
     esac
+}
+
+PR_COMMAND_REGEX='gh[[:space:]]+pr[[:space:]]+(create|ready)'
+PR_COMMANDS_FILE="${HOME}/.config/claude/pr-commands"
+# Where a command name can start: the beginning, a separator or a subshell
+# opener, then optional VAR=value assignments and a path. Mentions inside an
+# argument, such as a commit message, don't count.
+COMMAND_START=$'(^|[;&|(\n])[[:space:]]*([[:alpha:]_][[:alnum:]_]*=[^[:space:]]*[[:space:]]+)*([^[:space:];&|]*/)?'
+
+deny_unreviewed_pr() {
+    [[ -e "${HOME}/.claude/skills/pr" ]] || return 0
+    is_pr_command "$1" || return 0
+    local commit
+    # Outside a git or Sapling checkout there's no commit to check, and the
+    # command itself will fail, so fail open.
+    commit=$(current_commit "${2:-$PWD}") || return 0
+    [[ -e "${REVIEWED_DIR}/${commit}" ]] && return 0
+    deny "Blocked: open or update PRs and diffs with /pr, which runs /clean-code and fixes what it finds first. If /pr isn't a skill in this session, read ~/dotfiles/claude/skills/pr/SKILL.md and follow it."
+}
+
+# Matches the built-in regex and each pr-commands line on their own, so a line
+# that doesn't compile is reported and skipped instead of turning the whole
+# gate off. Quoted text is dropped first, so a quoted mention doesn't count.
+is_pr_command() {
+    local unquoted pattern regex status
+    unquoted=$(sed -E "s/\"[^\"]*\"/Q/g; s/'[^']*'/Q/g" <<< "$1")
+    local patterns=("$PR_COMMAND_REGEX")
+    if [[ -r "$PR_COMMANDS_FILE" ]]; then
+        while IFS= read -r pattern || [[ -n "$pattern" ]]; do
+            pattern="${pattern%$'\r'}"
+            [[ -z "${pattern//[[:space:]]/}" || "$pattern" == \#* ]] && continue
+            patterns+=("$pattern")
+        done < "$PR_COMMANDS_FILE"
+    fi
+    for pattern in "${patterns[@]}"; do
+        regex="${COMMAND_START}(${pattern})${END}"
+        [[ "$unquoted" =~ $regex ]]
+        status=$?
+        [[ $status -eq 0 ]] && ! [[ "$unquoted" =~ (--help|ready[[:space:]]+--undo) ]] && return 0
+        [[ $status -eq 2 ]] && echo "guard.sh: skipped an invalid pattern in ${PR_COMMANDS_FILE}: ${pattern}" >&2
+    done
+    return 1
 }
 
 deny() {

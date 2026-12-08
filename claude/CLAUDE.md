@@ -40,3 +40,9 @@ Repository testing guides (`TESTING.md`, `AGENTS.md`, `CONTRIBUTING.md`) take pr
 - Never make a run pass by weakening, skipping, or deleting an existing assertion, adding a retry, raising a timeout, or adding a sleep (replacing a short fixed wait with a condition wait is fine). If an existing test is wrong, fix it and say why.
 - No sleeps or short fixed waits in tests: wait on a condition or advance an injected clock.
 - If a failure looks unrelated to your change, rerun that test once before touching code. Stop after three failed fix attempts on one test and report what you found.
+
+## Pull requests and diffs
+
+Open or update a PR or diff only through the `pr` skill (`/pr`), which runs `/clean-code` and fixes its findings first. Subagents that open or update PRs follow the same rule. Where the `pr` skill is linked into `~/.claude/skills`, the guard hook blocks opening a PR or submitting a diff for a commit that hasn't been through it.
+
+Some hosted sessions link `~/.claude/agents` but not `~/.claude/skills`. There, when a dotfiles skill such as `pr`, `clean-code` or `writing-tests` isn't listed, read `~/dotfiles/claude/skills/<name>/SKILL.md` and follow it.
