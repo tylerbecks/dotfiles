@@ -18,22 +18,24 @@ Argument: **$ARGUMENTS**
 
 ## Context
 
-- Branch: !`git branch --show-current`
+- Branch: !`git branch --show-current 2>/dev/null || sl log -r . -T '{node|short} {desc|firstline}' 2>/dev/null || true`
 - Base: !`git symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null || echo origin/main`
 - Diff stat vs base: !`git diff --stat "$(git symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null || echo origin/main)"...HEAD 2>/dev/null | tail -8`
-- Working tree: !`git status --porcelain | head -30`
+- Working tree: !`{ git status --porcelain 2>/dev/null || sl status 2>/dev/null; } | head -30`
 
 ## Scope
 
 `BASE` is the base above. If the GitHub remote is not named `origin`, use that remote's default
-branch instead.
+branch instead. In a Sapling repo, ignore the git Context above and use the Sapling rows.
 
-| Argument                 | Review                                                                                                                                                       |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| empty                    | `git diff $(git merge-base BASE HEAD)` plus untracked source (`git ls-files --others --exclude-standard`). On the base branch: `git diff HEAD` + untracked. |
-| PR number or URL         | `gh pr diff "$ARGUMENTS"`                                                                                                                                    |
-| `A..B` / `A...B` / a rev | that range, or `git show <rev>`                                                                                                                              |
-| paths                    | those files, whole                                                                                                                                           |
+| Argument                       | Review                                                                                                                                                       |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| empty (git)                    | `git diff $(git merge-base BASE HEAD)` plus untracked source (`git ls-files --others --exclude-standard`). On the base branch: `git diff HEAD` + untracked. |
+| PR number or URL               | `gh pr diff "$ARGUMENTS"`                                                                                                                                    |
+| `A..B` / `A...B` / a rev (git) | that range, or `git show <rev>`                                                                                                                              |
+| paths                          | those files, whole                                                                                                                                           |
+| empty (Sapling)                | `sl diff -r 'max(::. & public())'` (the draft stack plus uncommitted edits) plus `sl status --unknown`                                                       |
+| a rev (Sapling: `.`, hash)     | `sl show <rev>`                                                                                                                                              |
 
 Drop lockfiles, generated files, generated migrations, binaries, and `.env*`.
 
