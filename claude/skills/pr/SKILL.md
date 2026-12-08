@@ -65,6 +65,10 @@ Then act on the findings:
 Review once. Re-run the review only if the fixes changed the design rather than details: a second
 pass over detail fixes mostly re-raises taste-level Suggestions and costs another full review.
 
+After the last commit or amend, record the review: run `bash ~/dotfiles/claude/mark-reviewed.sh`
+in the repository. The guard hook blocks opening a PR or submitting a diff for a commit that isn't
+marked, and amending gives the commit a new hash, so mark it again after any later change.
+
 ## 4. Open it
 
 Write the title and body from the final change, not the conversation: what changed and why, and a
