@@ -146,6 +146,9 @@ pr_check deny 'git push origin HEAD && gh pr ready 12' 'later in a chain'
 pr_check allow 'git commit -m "deny gh pr create until reviewed"' 'mentioned in a message'
 pr_check allow 'echo next, gh pr create' 'an argument, not a command'
 pr_check allow 'gh pr create --help' 'help'
+pr_check deny 'gh pr create --help && gh pr create --fill' 'help exempts only its own command'
+pr_check deny 'gh pr ready --undo 12 && gh pr create --fill' 'undo exempts only its own command'
+pr_check allow $'git commit -m "Document the command:\ngh pr create --fill\nfor later"' 'mentioned in a multi-line message'
 pr_check allow 'diffs submit' 'not configured'
 mkdir -p "${gate_home}/.config/claude"
 printf 'foo(bar\n\n# a comment\ndiffs[[:space:]]+submit' > "${gate_home}/.config/claude/pr-commands"

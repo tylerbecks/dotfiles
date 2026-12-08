@@ -152,10 +152,10 @@ file_reason() {
 
 PR_COMMAND_REGEX='gh[[:space:]]+pr[[:space:]]+(create|ready)'
 PR_COMMANDS_FILE="${HOME}/.config/claude/pr-commands"
-# Where a command name can start: the beginning, a separator or a subshell
-# opener, then optional VAR=value assignments and a path. Mentions inside an
-# argument, such as a commit message, don't count.
-COMMAND_START=$'(^|[;&|(\n])[[:space:]]*([[:alpha:]_][[:alnum:]_]*=[^[:space:]]*[[:space:]]+)*([^[:space:];&|]*/)?'
+# A command name, after optional VAR=value assignments and a path. Each
+# command in the line is checked on its own, so mentions inside an argument,
+# such as a commit message, don't count.
+COMMAND_PREFIX='^[[:space:]]*([[:alpha:]_][[:alnum:]_]*=[^[:space:]]*[[:space:]]+)*([^[:space:]]*/)?'
 
 deny_unreviewed_pr() {
     [[ -e "${HOME}/.claude/skills/pr" ]] || return 0
@@ -168,28 +168,47 @@ deny_unreviewed_pr() {
     deny "Blocked: open or update PRs and diffs with /pr, which runs /clean-code and fixes what it finds first. If /pr isn't a skill in this session, read ~/dotfiles/claude/skills/pr/SKILL.md and follow it."
 }
 
-# Matches the built-in regex and each pr-commands line on their own, so a line
-# that doesn't compile is reported and skipped instead of turning the whole
-# gate off. Quoted text is dropped first, so a quoted mention doesn't count.
+# Quoted text is dropped across the whole line, including quotes that span
+# lines, before the line is split into commands at separators and subshell
+# openers. A command that only asks for help or turns a PR back into a draft
+# isn't gated, and that exemption stays with that command.
 is_pr_command() {
-    local unquoted pattern regex status
-    unquoted=$(sed -E "s/\"[^\"]*\"/Q/g; s/'[^']*'/Q/g" <<< "$1")
-    local patterns=("$PR_COMMAND_REGEX")
-    if [[ -r "$PR_COMMANDS_FILE" ]]; then
-        while IFS= read -r pattern || [[ -n "$pattern" ]]; do
-            pattern="${pattern%$'\r'}"
-            [[ -z "${pattern//[[:space:]]/}" || "$pattern" == \#* ]] && continue
-            patterns+=("$pattern")
-        done < "$PR_COMMANDS_FILE"
-    fi
-    for pattern in "${patterns[@]}"; do
-        regex="${COMMAND_START}(${pattern})${END}"
-        [[ "$unquoted" =~ $regex ]]
-        status=$?
-        [[ $status -eq 0 ]] && ! [[ "$unquoted" =~ (--help|ready[[:space:]]+--undo) ]] && return 0
-        [[ $status -eq 2 ]] && echo "guard.sh: skipped an invalid pattern in ${PR_COMMANDS_FILE}: ${pattern}" >&2
+    local rest="$1" quoted command pattern regex
+    while [[ "$rest" =~ (\"[^\"]*\"|\'[^\']*\') ]]; do
+        quoted="${BASH_REMATCH[1]}"
+        rest="${rest/"$quoted"/Q}"
     done
+    rest="${rest//[;&|()\`]/$'\n'}"
+    local patterns=()
+    pr_command_patterns
+    while IFS= read -r command; do
+        [[ "$command" =~ (^|[[:space:]])(--help|-h)([[:space:]]|$) ||
+            "$command" =~ ready[[:space:]]+([^[:space:]]+[[:space:]]+)*--undo ]] && continue
+        for pattern in "${patterns[@]}"; do
+            regex="${COMMAND_PREFIX}(${pattern})${END}"
+            [[ "$command" =~ $regex ]] && return 0
+        done
+    done <<< "$rest"
     return 1
+}
+
+# Fills the caller's patterns array with the built-in regex and the usable
+# lines of pr-commands. A line that doesn't compile is reported and skipped,
+# so one typo can't switch the gate off.
+pr_command_patterns() {
+    local pattern
+    patterns=("$PR_COMMAND_REGEX")
+    [[ -r "$PR_COMMANDS_FILE" ]] || return 0
+    while IFS= read -r pattern || [[ -n "$pattern" ]]; do
+        pattern="${pattern%$'\r'}"
+        [[ -z "${pattern//[[:space:]]/}" || "$pattern" == \#* ]] && continue
+        [[ "" =~ $pattern ]]
+        if [[ $? -eq 2 ]]; then
+            echo "guard.sh: skipped an invalid pattern in ${PR_COMMANDS_FILE}: ${pattern}" >&2
+            continue
+        fi
+        patterns+=("$pattern")
+    done < "$PR_COMMANDS_FILE"
 }
 
 deny() {
