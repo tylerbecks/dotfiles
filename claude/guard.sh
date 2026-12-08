@@ -168,12 +168,13 @@ deny_unreviewed_pr() {
     deny "Blocked: open or update PRs and diffs with /pr, which runs /clean-code and fixes what it finds first. If /pr isn't a skill in this session, read ~/dotfiles/claude/skills/pr/SKILL.md and follow it."
 }
 
-# Quoted text is dropped across the whole line, including quotes that span
-# lines, before the line is split into commands at separators and subshell
-# openers. A command that only asks for help or turns a PR back into a draft
+# Heredoc bodies and quoted text are dropped first, including quotes that
+# span lines, before the line is split into commands at separators and
+# subshell openers. A command that only asks for help or turns a PR back into a draft
 # isn't gated, and that exemption stays with that command.
 is_pr_command() {
-    local rest="$1" quoted command pattern regex
+    local rest quoted command pattern regex
+    rest=$(without_heredoc_bodies "$1")
     while [[ "$rest" =~ (\"[^\"]*\"|\'[^\']*\') ]]; do
         quoted="${BASH_REMATCH[1]}"
         rest="${rest/"$quoted"/Q}"
@@ -190,6 +191,20 @@ is_pr_command() {
         done
     done <<< "$rest"
     return 1
+}
+
+# Prints the line without the bodies of its heredocs, which are data, not
+# commands. Here-strings (<<<) don't start a body.
+without_heredoc_bodies() {
+    local line delimiter="" opener=$'<<-?[[:space:]]*["\']?([[:alpha:]_][[:alnum:]_]*)'
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        if [[ -n "$delimiter" ]]; then
+            [[ "${line#"${line%%[![:space:]]*}"}" == "$delimiter" ]] && delimiter=""
+            continue
+        fi
+        echo "$line"
+        [[ "${line//<<</}" =~ $opener ]] && delimiter="${BASH_REMATCH[1]}"
+    done <<< "$1"
 }
 
 # Fills the caller's patterns array with the built-in regex and the usable

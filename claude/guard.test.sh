@@ -149,6 +149,9 @@ pr_check allow 'gh pr create --help' 'help'
 pr_check deny 'gh pr create --help && gh pr create --fill' 'help exempts only its own command'
 pr_check deny 'gh pr ready --undo 12 && gh pr create --fill' 'undo exempts only its own command'
 pr_check allow $'git commit -m "Document the command:\ngh pr create --fill\nfor later"' 'mentioned in a multi-line message'
+pr_check allow $'cat <<\'EOF\' > notes.md\ngh pr create --fill\nEOF' 'inside a heredoc body'
+pr_check deny $'cat <<EOF > notes.md\nhi\nEOF\ngh pr create --fill' 'after a heredoc ends'
+pr_check deny 'tr a b <<< x && gh pr create --fill' 'after a here-string'
 pr_check allow 'diffs submit' 'not configured'
 mkdir -p "${gate_home}/.config/claude"
 printf 'foo(bar\n\n# a comment\ndiffs[[:space:]]+submit' > "${gate_home}/.config/claude/pr-commands"
