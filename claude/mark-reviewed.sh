@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 # Records that /clean-code passed on the current commit, which guard.sh
-# requires before opening a PR or submitting a diff. The pr skill runs it
+# requires before opening a PR or submitting a new diff. The pr skill runs it
 # after its last commit or amend. Works in git and Sapling checkouts.
 #
 # Usage: bash ~/dotfiles/claude/mark-reviewed.sh [dir]
