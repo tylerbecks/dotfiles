@@ -142,12 +142,12 @@ pr_check() {
 pr_check allow 'gh pr create --fill' 'off until the pr skill is linked'
 mkdir -p "${gate_home}/.claude/skills/pr"
 pr_check deny 'gh pr create --fill' 'unmarked commit'
-pr_check deny 'git push origin HEAD && gh pr ready 12' 'later in a chain'
+pr_check deny 'git push origin HEAD && gh pr create --fill' 'later in a chain'
+pr_check allow 'git push origin HEAD && gh pr ready 12' 'pushing to an open PR and marking it ready'
 pr_check allow 'git commit -m "deny gh pr create until reviewed"' 'mentioned in a message'
 pr_check allow 'echo next, gh pr create' 'an argument, not a command'
 pr_check allow 'gh pr create --help' 'help'
 pr_check deny 'gh pr create --help && gh pr create --fill' 'help exempts only its own command'
-pr_check deny 'gh pr ready --undo 12 && gh pr create --fill' 'undo exempts only its own command'
 pr_check allow $'git commit -m "Document the command:\ngh pr create --fill\nfor later"' 'mentioned in a multi-line message'
 pr_check allow $'cat <<\'EOF\' > notes.md\ngh pr create --fill\nEOF' 'inside a heredoc body'
 pr_check deny $'cat <<EOF > notes.md\nhi\nEOF\ngh pr create --fill' 'after a heredoc ends'
@@ -162,6 +162,14 @@ pr_check allow 'git status && gh pr view 12' 'blank line adds no pattern'
 pr_check allow 'gh pr create --fill' 'marked commit'
 git -C "$gate_repo" -c user.name=t -c user.email=t@t commit -q --allow-empty -m next
 pr_check deny 'gh pr create --fill' 'new commit after the mark'
+# The review gates opening a diff, not updating one.
+git -C "$gate_repo" -c user.name=t -c user.email=t@t commit -q --allow-empty \
+    -m 'Amended after review' -m 'Differential Revision: https://phabricator.example.com/D123'
+pr_check allow 'diffs submit' 'update to a commit that already has a diff'
+pr_check deny 'diffs submit && gh pr create --fill' 'a new PR from a commit that already has a diff'
+git -C "$gate_repo" -c user.name=t -c user.email=t@t commit -q --allow-empty \
+    -m 'Explain the Differential Revision: line'
+pr_check deny 'diffs submit' 'new diff stacked on an open one, only mentioning the line'
 rm -r "$gate_home"
 
 if [[ $failures -gt 0 ]]; then

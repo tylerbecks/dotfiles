@@ -7,10 +7,14 @@
 # .git/. `git push --force-with-lease` stays allowed.
 #
 # Once the pr skill is linked into ~/.claude/skills, it also denies opening a
-# PR (gh pr create, gh pr ready) or submitting a diff until /clean-code has
-# passed on the current commit, which the pr skill records with
-# claude/mark-reviewed.sh. Diff submit commands differ by machine, so they come
-# from ~/.config/claude/pr-commands: one extended regex per line for the
+# PR (gh pr create) or submitting a new diff until /clean-code has passed on
+# the current commit, which the pr skill records with claude/mark-reviewed.sh.
+# The review runs once, when the PR or diff is opened: pushing to an open PR,
+# marking a draft ready and resubmitting a commit that already has a diff all
+# pass. A submit command that leaves no trace of its PR in the commit message
+# (sl pr submit) can't be told from a new one, so the pr skill marks the
+# commit before an update. Diff submit commands differ by machine, so they
+# come from ~/.config/claude/pr-commands: one extended regex per line for the
 # command and its subcommand (no ^ or $), with blank and # lines skipped. The
 # gate is a reminder, not a lock: it checks the session's directory and its
 # commit when the command starts, and doesn't look inside bash -c "...".
@@ -150,7 +154,7 @@ file_reason() {
     esac
 }
 
-PR_COMMAND_REGEX='gh[[:space:]]+pr[[:space:]]+(create|ready)'
+PR_COMMAND_REGEX='gh[[:space:]]+pr[[:space:]]+create'
 PR_COMMANDS_FILE="${HOME}/.config/claude/pr-commands"
 # A command name, after optional VAR=value assignments and a path. Each
 # command in the line is checked on its own, so mentions inside an argument,
@@ -159,21 +163,35 @@ COMMAND_PREFIX='^[[:space:]]*([[:alpha:]_][[:alnum:]_]*=[^[:space:]]*[[:space:]]
 
 deny_unreviewed_pr() {
     [[ -e "${HOME}/.claude/skills/pr" ]] || return 0
-    is_pr_command "$1" || return 0
-    local commit
+    local kind dir="${2:-$PWD}" commit
+    kind=$(pr_command_kind "$1") || return 0
     # Outside a git or Sapling checkout there's no commit to check, and the
     # command itself will fail, so fail open.
-    commit=$(current_commit "${2:-$PWD}") || return 0
+    commit=$(current_commit "$dir") || return 0
     [[ -e "${REVIEWED_DIR}/${commit}" ]] && return 0
-    deny "Blocked: open or update PRs and diffs with /pr, which runs /clean-code and fixes what it finds first. If /pr isn't a skill in this session, read ~/dotfiles/claude/skills/pr/SKILL.md and follow it."
+    [[ "$kind" == submit ]] && commit_has_diff "$dir" && return 0
+    deny "Blocked: open new PRs and diffs with /pr, which runs /clean-code and fixes what it finds first. If /pr isn't a skill in this session, read ~/dotfiles/claude/skills/pr/SKILL.md and follow it."
 }
 
-# Heredoc bodies and quoted text are dropped first, including quotes that
-# span lines, before the line is split into commands at separators and
-# subshell openers. A command that only asks for help or turns a PR back into a draft
-# isn't gated, and that exemption stays with that command.
-is_pr_command() {
-    local rest quoted command pattern regex
+# Submitting a diff writes a "Differential Revision:" line into the commit
+# message and amending keeps it, so submitting a commit that has one updates
+# a diff that was reviewed when it was opened.
+commit_has_diff() {
+    local dir="$1" message
+    message=$(git -C "$dir" log -1 --format=%B 2> /dev/null) ||
+        message=$(cd "$dir" 2> /dev/null && sl log -r . -T '{desc}' 2> /dev/null) ||
+        return 1
+    [[ "$message" =~ (^|$'\n')"Differential Revision:" ]]
+}
+
+# Prints "open" when the line runs the built-in command, which always opens a
+# new PR, or "submit" when it only runs pr-commands ones, which open a diff
+# or update it; fails when it runs neither. Heredoc bodies and quoted text
+# are dropped first, including quotes that span lines, before the line is
+# split into commands at separators and subshell openers. A command that only
+# asks for help isn't gated, and that exemption stays with that command.
+pr_command_kind() {
+    local rest quoted command pattern regex kind=""
     rest=$(without_heredoc_bodies "$1")
     while [[ "$rest" =~ (\"[^\"]*\"|\'[^\']*\') ]]; do
         quoted="${BASH_REMATCH[1]}"
@@ -183,14 +201,18 @@ is_pr_command() {
     local patterns=()
     pr_command_patterns
     while IFS= read -r command; do
-        [[ "$command" =~ (^|[[:space:]])(--help|-h)([[:space:]]|$) ||
-            "$command" =~ ready[[:space:]]+([^[:space:]]+[[:space:]]+)*--undo ]] && continue
+        [[ "$command" =~ (^|[[:space:]])(--help|-h)([[:space:]]|$) ]] && continue
         for pattern in "${patterns[@]}"; do
             regex="${COMMAND_PREFIX}(${pattern})${END}"
-            [[ "$command" =~ $regex ]] && return 0
+            [[ "$command" =~ $regex ]] || continue
+            if [[ "$pattern" == "$PR_COMMAND_REGEX" ]]; then
+                echo open
+                return 0
+            fi
+            kind=submit
         done
     done <<< "$rest"
-    return 1
+    [[ -n "$kind" ]] && echo "$kind"
 }
 
 # Prints the line without the bodies of its heredocs, which are data, not

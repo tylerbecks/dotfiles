@@ -1,17 +1,22 @@
 ---
 name: pr
 description: >-
-  Open a GitHub pull request or submit a Phabricator diff for the current change, after the
-  clean-code review team has reviewed it and its findings are fixed. Use whenever the user wants a
-  PR or diff opened, updated, or submitted, in any wording ("open a PR", "put this up", "send it
-  for review", "submit a diff"), not only when they type /pr.
-argument-hint: '[draft] [extra instructions]'
+  Open a GitHub pull request or submit a Phabricator diff for the current change. A new one goes up
+  after the clean-code review team has reviewed it and its findings are fixed; an update to one
+  that is already open goes up without a review unless the user asks for one. Use whenever the
+  user wants a PR or diff opened, updated, or submitted, in any wording ("open a PR", "put this
+  up", "send it for review", "submit a diff"), not only when they type /pr.
+argument-hint: '[draft] [review] [extra instructions]'
 ---
 
 # Open a PR or diff
 
-The user asking for a PR or diff authorizes committing, pushing, and opening it. Every PR or diff
-goes through the clean-code review first; do not skip it because the change looks small.
+The user asking for a PR or diff authorizes committing, pushing, and opening it. Every new PR or
+diff goes through the clean-code review first; do not skip it because the change looks small.
+
+The review runs once, when the PR or diff is opened. An update to one that is already open skips
+step 3 unless the user asks for a review (`review` in the argument, or in their words): the review
+is slow, and running it on every push costs more than it finds.
 
 Argument: **$ARGUMENTS**
 
@@ -37,6 +42,14 @@ The checkout's tool (git, or Sapling when `sl root` succeeds) decides the comman
 below, separately from the destination. A Sapling checkout of a GitHub repo commits with Sapling and
 opens the PR with the repository's documented submit command (often `sl pr submit`).
 
+Then check whether this is a new PR or diff or an update to an open one:
+
+- GitHub: `gh pr view --json url,body,state` shows the branch's PR. It is an update only when
+  `state` is `OPEN`; a merged or closed PR means a new one.
+- Phabricator: it is an update when the user is changing the current commit and its message has a
+  `Differential Revision:` line. A new commit on top of the stack is a new diff, even when the
+  commits under it are already up.
+
 ## 2. Commit the change
 
 Commit everything that belongs to the change, including new files, and nothing that doesn't. Leave
@@ -48,6 +61,11 @@ unrelated edits in the working tree and say so.
   an existing diff; otherwise commit on top of the stack.
 
 ## 3. Run the review team
+
+Skip this step for an update to an open PR or diff, unless the user asked for a review. If the
+guard hook then blocks the submit command, it couldn't tell the update from a new PR (`sl pr submit`
+leaves no `Differential Revision:` line in the commit message): run
+`bash ~/dotfiles/claude/mark-reviewed.sh` and submit again.
 
 Invoke the `clean-code` skill with the committed change as its scope: `BASE...HEAD` for git (e.g.
 `origin/main...HEAD`), or `.` for Sapling. Don't call it with no argument: that reviews the working
@@ -66,8 +84,9 @@ Review once. Re-run the review only if the fixes changed the design rather than 
 pass over detail fixes mostly re-raises taste-level Suggestions and costs another full review.
 
 After the last commit or amend, record the review: run `bash ~/dotfiles/claude/mark-reviewed.sh`
-in the repository. The guard hook blocks opening a PR or submitting a diff for a commit that isn't
-marked, and amending gives the commit a new hash, so mark it again after any later change.
+in the repository. The guard hook blocks opening a PR or submitting a new diff for a commit that
+isn't marked, and amending gives the commit a new hash, so mark it again after any later change
+made before it is opened.
 
 ## 4. Open it
 
@@ -77,9 +96,9 @@ test plan listing what was actually run. Use the repository's PR template
 attribution lines the session requires.
 
 - GitHub: push the branch, then `gh pr create`. Open it as a draft only if the user asked for one
-  (`draft` in the argument, or in their words). If `gh pr view --json url,body` finds a PR for the
-  branch, push and update it with `gh pr edit --body-file` instead of opening another, keeping any
-  edits a person made to its body.
+  (`draft` in the argument, or in their words). For an update, push and bring the body up to date
+  with `gh pr edit --body-file` instead of opening another PR, keeping any edits a person made to
+  its body.
 - Phabricator: submit with the repository's documented command, publishing for review unless the
   user asked for a draft. Updating an existing diff resubmits the amended commit.
 
@@ -89,4 +108,4 @@ with `!` rather than retrying.
 ## 5. Report
 
 The PR or diff URL, the review findings that were fixed, and any that were skipped with a one-line
-reason each.
+reason each. For an update that went up without a review, say that it did.
