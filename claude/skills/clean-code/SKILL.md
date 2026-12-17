@@ -14,10 +14,6 @@ If the repository has its own clean-code skill (`.claude/skills/clean-code/` or
 Spawn `code-reviewer` with the argument and scope below, and report its findings grouped by
 severity.
 
-Apart from weakened tests, which the `code-reviewer` flags, tests and comments are not reviewed
-here: the `test-janitor` and `comment-janitor` skills go through every test and every comment in a
-change and edit them in place.
-
 Argument: **$ARGUMENTS**
 
 ## Context

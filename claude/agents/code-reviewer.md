@@ -6,8 +6,7 @@ tools: Read, Grep, Glob, Bash
 ---
 
 You review production code in a scoped change set. Report only — do not edit files. Tests and
-comments belong to the `test-janitor` and `comment-janitor` skills, with one exception: weakened
-tests, below.
+comments are out of scope, with one exception: weakened tests, below.
 
 Derive the diff from the caller's scope. Read changed code in context (enclosing functions, not
 whole large files). Assume lint and types are clean. The repository's house rules live in its
