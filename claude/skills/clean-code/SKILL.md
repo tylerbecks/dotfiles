@@ -1,18 +1,22 @@
 ---
 name: clean-code
 description:
-  Review the current change set for correctness, structure, and naming. Use before opening a PR, or
-  when asked to review a branch, PR, or files.
+  Review the current change set for correctness, structure, and naming, and clean up its tests and
+  comments in place. Use when asked to review or clean up a branch, PR, or files.
 argument-hint: '[git ref | file paths | PR number]'
 ---
 
-# Clean Code Review
+# Clean Code
 
 If the repository has its own clean-code skill (`.claude/skills/clean-code/` or
 `.agents/skills/clean-code/`), follow that one instead.
 
-Spawn `code-reviewer` with the argument and scope below, and report its findings grouped by
-severity.
+1. Spawn `code-reviewer` with the argument and scope below.
+2. While it runs, invoke the `test-janitor` skill and then the `comment-janitor` skill, each with
+   the same argument. They edit tests and comments in place.
+3. Report the reviewer's findings, then what each janitor changed or flagged.
+
+The reviewer's findings are reported, not fixed: the user decides what to do with them.
 
 Argument: **$ARGUMENTS**
 
@@ -41,5 +45,6 @@ Drop lockfiles, generated files, generated migrations, binaries, and `.env*`.
 
 ## Report
 
-Report confirmed findings only — zero is fine. Deduplicate the same root cause; keep file and
-lines. Do not demand refactors of untouched legacy.
+Group the reviewer's findings by severity. Report confirmed findings only — zero is fine.
+Deduplicate the same root cause; keep file and lines. Do not demand refactors of untouched legacy.
+Follow them with each janitor's own report.

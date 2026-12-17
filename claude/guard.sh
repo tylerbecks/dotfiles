@@ -7,7 +7,7 @@
 # .git/. `git push --force-with-lease` stays allowed.
 #
 # Once the pr skill is linked into ~/.claude/skills, it also denies opening a
-# PR (gh pr create) or submitting a new diff until /clean-code has passed on
+# PR (gh pr create) or submitting a new diff until the /pr review has passed on
 # the current commit, which the pr skill records with claude/mark-reviewed.sh.
 # The review runs once, when the PR or diff is opened: pushing to an open PR,
 # marking a draft ready and resubmitting a commit that already has a diff all
@@ -170,7 +170,7 @@ deny_unreviewed_pr() {
     commit=$(current_commit "$dir") || return 0
     [[ -e "${REVIEWED_DIR}/${commit}" ]] && return 0
     [[ "$kind" == submit ]] && commit_has_diff "$dir" && return 0
-    deny "Blocked: open new PRs and diffs with /pr, which runs /clean-code and fixes what it finds first. If /pr isn't a skill in this session, read ~/dotfiles/claude/skills/pr/SKILL.md and follow it."
+    deny "Blocked: open new PRs and diffs with /pr, which reviews the change and fixes what it finds first. If /pr isn't a skill in this session, read ~/dotfiles/claude/skills/pr/SKILL.md and follow it."
 }
 
 # Submitting a diff writes a "Differential Revision:" line into the commit

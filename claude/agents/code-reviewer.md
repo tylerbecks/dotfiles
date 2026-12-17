@@ -1,7 +1,8 @@
 ---
 name: code-reviewer
 description:
-  Review a git change set for correctness, structure, and naming. Used by the clean-code skill.
+  Review a git change set for correctness, structure, and naming. Used by the pr and clean-code
+  skills.
 tools: Read, Grep, Glob, Bash
 ---
 

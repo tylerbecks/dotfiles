@@ -2,8 +2,8 @@
 name: pr
 description: >-
   Open a GitHub pull request or submit a Phabricator diff for the current change. A new one goes up
-  after the clean-code review has run, its findings are fixed, and the test and comment janitors
-  have been over it; an update to one that is already open goes up without a review unless the
+  after the code-reviewer has reviewed it, its findings are fixed, and the test and comment
+  janitors have been over it; an update to one that is already open goes up without a review unless the
   user asks for one. Use whenever the
   user wants a PR or diff opened, updated, or submitted, in any wording ("open a PR", "put this
   up", "send it for review", "submit a diff"), not only when they type /pr.
@@ -13,7 +13,7 @@ argument-hint: '[draft] [review] [extra instructions]'
 # Open a PR or diff
 
 The user asking for a PR or diff authorizes committing, pushing, and opening it. Every new PR or
-diff goes through the clean-code review first; do not skip it because the change looks small.
+diff goes through the review first; do not skip it because the change looks small.
 
 The review runs once, when the PR or diff is opened. An update to one that is already open skips
 step 3 unless the user asks for a review (`review` in the argument, or in their words): the review
@@ -68,12 +68,12 @@ guard hook then blocks the submit command, it couldn't tell the update from a ne
 leaves no `Differential Revision:` line in the commit message): run
 `bash ~/dotfiles/claude/mark-reviewed.sh` and submit again.
 
-Invoke the `clean-code` skill with the committed change as its scope: `BASE...HEAD` for git (e.g.
-`origin/main...HEAD`), or `.` for Sapling. Don't call it with no argument: that reviews the working
-tree, so the review would cover the unrelated edits step 2 left out, and fixing them would pull
-them into the PR.
+Spawn the `code-reviewer` agent with the committed change as its scope: `BASE...HEAD` for git (e.g.
+`origin/main...HEAD`, reviewed with `git diff`), or `.` for Sapling (`sl show .`). Don't point it at
+the working tree: the review would cover the unrelated edits step 2 left out, and fixing them would
+pull them into the PR.
 
-Then act on the findings:
+Then act on its confirmed findings:
 
 - Fix every confirmed Critical and Warning finding.
 - Apply Suggestions that are clearly right and cheap; skip ones that are matters of taste.
