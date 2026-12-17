@@ -43,8 +43,8 @@ Repository testing guides (`TESTING.md`, `AGENTS.md`, `CONTRIBUTING.md`) take pr
 
 ## Pull requests and diffs
 
-Open a new PR or diff only through the `pr` skill (`/pr`), which runs `/clean-code` and fixes its findings first. Subagents that open PRs or diffs follow the same rule. Where the `pr` skill is linked into `~/.claude/skills`, the guard hook blocks opening a PR or submitting a new diff for a commit that hasn't been through it.
+Open a new PR or diff only through the `pr` skill (`/pr`), which reviews the change and fixes the findings first. Subagents that open PRs or diffs follow the same rule. Where the `pr` skill is linked into `~/.claude/skills`, the guard hook blocks opening a PR or submitting a new diff for a commit that hasn't been through it.
 
-`/clean-code` runs once, when the PR or diff is opened. An update to an open one never gets it again unless I ask for a review: it is too slow to run on every push. Push follow-up commits or resubmit the diff directly, or through `/pr` when I ask for the PR or diff to be updated, since it also brings the description up to date and skips the review.
+The review runs once, when the PR or diff is opened. An update to an open one never gets it again unless I ask for a review: it is too slow to run on every push. Push follow-up commits or resubmit the diff directly, or through `/pr` when I ask for the PR or diff to be updated, since it also brings the description up to date and skips the review.
 
 Some hosted sessions link `~/.claude/agents` but not `~/.claude/skills`. There, when a dotfiles skill such as `pr`, `clean-code` or `writing-tests` isn't listed, read `~/dotfiles/claude/skills/<name>/SKILL.md` and follow it.

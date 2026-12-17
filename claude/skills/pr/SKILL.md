@@ -2,8 +2,9 @@
 name: pr
 description: >-
   Open a GitHub pull request or submit a Phabricator diff for the current change. A new one goes up
-  after the clean-code review team has reviewed it and its findings are fixed; an update to one
-  that is already open goes up without a review unless the user asks for one. Use whenever the
+  after the code-reviewer has reviewed it, its findings are fixed, and the test and comment
+  janitors have been over it; an update to one that is already open goes up without a review unless the
+  user asks for one. Use whenever the
   user wants a PR or diff opened, updated, or submitted, in any wording ("open a PR", "put this
   up", "send it for review", "submit a diff"), not only when they type /pr.
 argument-hint: '[draft] [review] [extra instructions]'
@@ -12,7 +13,7 @@ argument-hint: '[draft] [review] [extra instructions]'
 # Open a PR or diff
 
 The user asking for a PR or diff authorizes committing, pushing, and opening it. Every new PR or
-diff goes through the clean-code review first; do not skip it because the change looks small.
+diff goes through the review first; do not skip it because the change looks small.
 
 The review runs once, when the PR or diff is opened. An update to one that is already open skips
 step 3 unless the user asks for a review (`review` in the argument, or in their words): the review
@@ -60,19 +61,19 @@ unrelated edits in the working tree and say so.
   ones first (`sl status --unknown` lists them). Amend the current commit when the user is updating
   an existing diff; otherwise commit on top of the stack.
 
-## 3. Run the review team
+## 3. Review and clean up
 
 Skip this step for an update to an open PR or diff, unless the user asked for a review. If the
 guard hook then blocks the submit command, it couldn't tell the update from a new PR (`sl pr submit`
 leaves no `Differential Revision:` line in the commit message): run
 `bash ~/dotfiles/claude/mark-reviewed.sh` and submit again.
 
-Invoke the `clean-code` skill with the committed change as its scope: `BASE...HEAD` for git (e.g.
-`origin/main...HEAD`), or `.` for Sapling. Don't call it with no argument: that reviews the working
-tree, so the review would cover the unrelated edits step 2 left out, and fixing them would pull
-them into the PR.
+Spawn the `code-reviewer` agent with the committed change as its scope: `BASE...HEAD` for git (e.g.
+`origin/main...HEAD`, reviewed with `git diff`), or `.` for Sapling (`sl show .`). Don't point it at
+the working tree: the review would cover the unrelated edits step 2 left out, and fixing them would
+pull them into the PR.
 
-Then act on the findings:
+Then act on its confirmed findings:
 
 - Fix every confirmed Critical and Warning finding.
 - Apply Suggestions that are clearly right and cheap; skip ones that are matters of taste.
@@ -82,6 +83,16 @@ Then act on the findings:
 
 Review once. Re-run the review only if the fixes changed the design rather than details: a second
 pass over detail fixes mostly re-raises taste-level Suggestions and costs another full review.
+
+Then, with the same scope, invoke the `test-janitor` skill and fold its edits into the change, then
+the `comment-janitor` skill and fold its edits in. That order lets each one see what the step before
+it added: the janitors cover the fixes, and the comment-janitor covers the new tests. Both edit in
+place and neither changes production behavior (the test-janitor may at most inject a clock a test
+needs), so they need no review of their own.
+
+If the test-janitor finds a bug (a restored or added test that fails), fix it the way a Critical
+review finding is fixed, with its tests passing and the fix folded in, before the comment-janitor
+runs.
 
 After the last commit or amend, record the review: run `bash ~/dotfiles/claude/mark-reviewed.sh`
 in the repository. The guard hook blocks opening a PR or submitting a new diff for a commit that
@@ -107,5 +118,6 @@ with `!` rather than retrying.
 
 ## 5. Report
 
-The PR or diff URL, the review findings that were fixed, and any that were skipped with a one-line
-reason each. For an update that went up without a review, say that it did.
+The PR or diff URL, the review findings that were fixed, any that were skipped with a one-line
+reason each, and what the test-janitor and comment-janitor changed or flagged. For an update that
+went up without a review, say that it did.
