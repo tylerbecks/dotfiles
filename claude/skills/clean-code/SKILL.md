@@ -1,8 +1,8 @@
 ---
 name: clean-code
 description:
-  Review the current change set for correctness, structure, naming, tests, and comments. Use before
-  opening a PR, or when asked to review a branch, PR, or files.
+  Review the current change set for correctness, structure, and naming. Use before opening a PR, or
+  when asked to review a branch, PR, or files.
 argument-hint: '[git ref | file paths | PR number]'
 ---
 
@@ -11,8 +11,11 @@ argument-hint: '[git ref | file paths | PR number]'
 If the repository has its own clean-code skill (`.claude/skills/clean-code/` or
 `.agents/skills/clean-code/`), follow that one instead.
 
-Spawn `code-reviewer`, `test-reviewer`, and `comment-reviewer` in one turn, each with the argument
-and scope below. Merge their findings into one severity-grouped report.
+Spawn `code-reviewer` with the argument and scope below, and report its findings grouped by
+severity.
+
+Tests and comments are not reviewed here: the `test-janitor` and `comment-janitor` skills go through
+every test and every comment in a change and edit them in place.
 
 Argument: **$ARGUMENTS**
 
@@ -41,5 +44,5 @@ Drop lockfiles, generated files, generated migrations, binaries, and `.env*`.
 
 ## Report
 
-Report confirmed findings only — zero is fine. Deduplicate the same root cause; keep file, lines,
-and worker tag. Do not demand refactors of untouched legacy.
+Report confirmed findings only — zero is fine. Deduplicate the same root cause; keep file and
+lines. Do not demand refactors of untouched legacy.
