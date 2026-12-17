@@ -129,8 +129,8 @@ modelines, and the reason written next to a directive.
 ## Verify
 
 Read the resulting diff: every changed line is a comment, or the blank line a deleted one left
-behind. If the repository has a formatter, run it on the files you touched. Tests are only needed
-if a code line changed, which means something went wrong: revert that edit.
+behind. A changed code line means something went wrong: revert that edit. Then, if the repository
+has a formatter, run it on the files you touched.
 
 ## Report
 

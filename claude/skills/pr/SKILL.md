@@ -87,8 +87,12 @@ pass over detail fixes mostly re-raises taste-level Suggestions and costs anothe
 Then, with the same scope, invoke the `test-janitor` skill and fold its edits into the change, then
 the `comment-janitor` skill and fold its edits in. That order lets each one see what the step before
 it added: the janitors cover the fixes, and the comment-janitor covers the new tests. Both edit in
-place and neither touches production code, so they need no review of their own. If the test-janitor
-finds a bug (a restored or added test that fails), treat it as a Critical finding.
+place and neither changes production behavior (the test-janitor may at most inject a clock a test
+needs), so they need no review of their own.
+
+If the test-janitor finds a bug (a restored or added test that fails), fix it the way a Critical
+review finding is fixed, with its tests passing and the fix folded in, before the comment-janitor
+runs.
 
 After the last commit or amend, record the review: run `bash ~/dotfiles/claude/mark-reviewed.sh`
 in the repository. The guard hook blocks opening a PR or submitting a new diff for a commit that

@@ -54,6 +54,9 @@ Which tests are in scope for a change set:
 Leave unrelated tests in the same files alone. If the change is docs or config with nothing to
 test, say so and stop.
 
+With paths there is no change to compare against: step 1 lists the behaviors of the source under
+test instead, and Restore doesn't apply.
+
 If the files can't be edited here (a PR that isn't checked out), give the same verdicts as a list,
 one `file:line` per test, instead of editing.
 
@@ -88,8 +91,9 @@ code that test covers. Put back what was weakened unless the change states a rea
 - an added retry, a new sleep, or a raised timeout (replacing a short fixed wait with a condition
   wait is not one).
 
-If the restored test then fails, the change broke that behavior. Stop and raise it; don't weaken the
-test again and don't patch production code to get past it.
+If the restored test then fails, the change broke that behavior. Leave the test restored and
+failing, list it under Bugs found, and carry on with the rest; don't weaken it again and don't patch
+production code to get past it.
 
 ## Remove
 
@@ -171,7 +175,8 @@ Never remove a test only because it has never failed or because it is slow.
 Finish each added or rewritten test the way `writing-tests` says: see it fail against the old
 behavior, run it ten times, and run only the tests the edits affect (the `test-runner` agent keeps
 their output out of the conversation). A new test that fails against the change has found a bug:
-stop and raise it instead of adjusting the expected value to match.
+keep the test as written, list it under Bugs found, and carry on, instead of adjusting the expected
+value to match.
 
 Then read the resulting diff: it touches test files and nothing else, apart from an injected clock.
 
