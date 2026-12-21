@@ -71,7 +71,9 @@ cask "font-meslo-lg-nerd-font"
 
 unless work
   app "visual-studio-code", "Visual Studio Code"
-  # VS Code extensions that vscode/settings.json uses (theme, icons, formatters)
+  # VS Code extensions whose settings, theme or languages vscode/settings.json
+  # uses (Material Icon Theme is the fallback icon theme). Installed with the
+  # `code` command, so VS Code's must be on PATH.
   vscode "sdras.night-owl"
   vscode "littensy.charmed-icons"
   vscode "pkief.material-icon-theme"
@@ -81,6 +83,8 @@ unless work
   vscode "bradlc.vscode-tailwindcss"
   vscode "redhat.vscode-yaml"
   vscode "sumneko.lua"
+  vscode "github.vscode-github-actions"
+  vscode "docker.docker"
   vscode "pflannery.vscode-versionlens"
   vscode "adpyke.codesnap"
   vscode "typescriptteam.native-preview"

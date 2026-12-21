@@ -55,7 +55,9 @@ if brew bundle check --file="${SCRIPT_DIR}/Brewfile" &> /dev/null; then
 else
     warning "Some Brewfile entries are missing; run brew.sh to install them"
 fi
-EXTRA=$(brew bundle cleanup --file="${SCRIPT_DIR}/Brewfile" 2> /dev/null | grep -v '^Run `brew bundle cleanup')
+# VS Code extensions are left out: the Brewfile lists the ones settings.json
+# needs, not every one that may be installed
+EXTRA=$(brew bundle cleanup --no-vscode --file="${SCRIPT_DIR}/Brewfile" 2> /dev/null | grep -v '^Run `brew bundle cleanup')
 if [ -n "$EXTRA" ]; then
     info "Installed with Homebrew but not in the Brewfile (add them, or brew uninstall):"
     echo "$EXTRA" | sed 's/^/    /'
