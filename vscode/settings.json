@@ -23,6 +23,7 @@
   },
   "breadcrumbs.filePath": "on",
   "breadcrumbs.symbolPath": "off",
+  "claudeCode.newLook": true,
   "claudeCode.preferredLocation": "panel",
   "diffEditor.ignoreTrimWhitespace": false,
   "diffEditor.renderSideBySide": false,
