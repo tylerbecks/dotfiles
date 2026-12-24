@@ -127,4 +127,10 @@ keeps its claim alive while it's active, and runs `wt gc` at most once a day.
    follow the GitHub step it prints. It changes only that Mac's own
    `~/.gitconfig`, so forks and other people's Macs never sign with your key.
    Each commit then waits for Touch ID the first time after 1Password unlocks.
-   `--off` turns it off again.
+   To be asked less often, check that 1Password → Settings → Developer → "Ask
+   approval for each new" is "application" (the default), so one approval
+   covers the app and every shell it starts, including Claude Code's, and set
+   "Remember key approval" to 4, 12 or 24 hours. After 1Password locks you're
+   then only asked to unlock it, not to approve the key again, but anything
+   running in an approved app can sign as you without asking until the time
+   runs out. `--off` turns signing off again.

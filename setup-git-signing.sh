@@ -97,4 +97,7 @@ info "So GitHub shows them as Verified, add the key there once (any Mac using it
 list_item "https://github.com/settings/ssh/new, with Key type: Signing Key and this key:"
 echo "      ${KEY}"
 info "The first commit after 1Password unlocks asks for Touch ID, and waits until you approve."
+info "To be asked less often, in 1Password → Settings → Developer:"
+list_item "Ask approval for each new: application (the default)"
+list_item "Remember key approval: 4, 12 or 24 hours (anything in an approved app can then sign until it expires)"
 info "To stop signing: bash ~/dotfiles/setup-git-signing.sh --off"
